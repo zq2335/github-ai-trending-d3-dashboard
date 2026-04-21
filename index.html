@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub AI 项目对比分析 - D3.js 交互图表</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+            min-height: 100vh;
+            color: #fff;
+            padding: 30px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            font-size: 2.8rem;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #f093fb, #f5576c);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .subtitle {
+            text-align: center;
+            color: #888;
+            margin-bottom: 40px;
+            font-size: 1.1rem;
+        }
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+        .card {
+            background: rgba(255,255,255,0.08);
+            border-radius: 20px;
+            padding: 28px;
+            border: 1px solid rgba(255,255,255,0.15);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            cursor: pointer;
+        }
+        .card:hover {
+            transform: translateY(-8px) scale(1.02);
+            box-shadow: 0 25px 50px rgba(0,0,0,0.4);
+            border-color: rgba(255,255,255,0.3);
+        }
+        .card h3 {
+            font-size: 1.3rem;
+            margin-bottom: 12px;
+        }
+        .card .stars {
+            font-size: 2.5rem;
+            font-weight: bold;
+            background: linear-gradient(90deg, #ffd700, #ffed4a);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .card .stars-gained {
+            font-size: 1.1rem;
+            color: #4ade80;
+            margin-top: 5px;
+        }
+        .card .desc {
+            color: #bbb;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            margin-top: 15px;
+        }
+        .card .lang {
+            display: inline-block;
+            background: #3178c6;
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            margin-top: 15px;
+        }
+        .card .github-link {
+            display: inline-block;
+            margin-top: 15px;
+            color: #00d4ff;
+            text-decoration: none;
+            font-weight: 600;
+            transition: color 0.3s;
+        }
+        .card .github-link:hover {
+            color: #f093fb;
+        }
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+        .chart-section {
+            background: rgba(255,255,255,0.06);
+            border-radius: 20px;
+            padding: 30px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .chart-section h2 {
+            font-size: 1.4rem;
+            margin-bottom: 25px;
+            color: #f093fb;
+            text-align: center;
+        }
+        .chart-container {
+            width: 100%;
+            min-height: 350px;
+        }
+        .tooltip {
+            position: absolute;
+            background: rgba(0,0,0,0.9);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 12px;
+            padding: 15px 20px;
+            font-size: 0.9rem;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+            max-width: 300px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        .tooltip.visible {
+            opacity: 1;
+        }
+        .tooltip strong {
+            color: #f093fb;
+        }
+        .tech-table {
+            background: rgba(255,255,255,0.06);
+            border-radius: 20px;
+            padding: 30px;
+            border: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 40px;
+            overflow-x: auto;
+        }
+        .tech-table h2 {
+            font-size: 1.4rem;
+            margin-bottom: 25px;
+            color: #f093fb;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 15px 20px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+        }
+        th {
+            color: #00d4ff;
+            font-weight: 600;
+            font-size: 1rem;
+        }
+        tr:hover {
+            background: rgba(255,255,255,0.05);
+        }
+        .tech-tag {
+            display: inline-block;
+            background: rgba(240, 147, 251, 0.2);
+            border: 1px solid rgba(240, 147, 251, 0.4);
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            margin: 3px;
+        }
+        @media (max-width: 768px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+            h1 {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>GitHub AI 项目对比分析</h1>
+        <p class="subtitle">数据来源：GitHub Trending | 更新日期：2026-04-21 | 使用 D3.js 交互图表</p>
+
+        <div class="tooltip" id="tooltip"></div>
+
+        <!-- 项目卡片 -->
+        <div class="cards">
+            <a href="https://github.com/Fincept-Corporation/FinceptTerminal" target="_blank" style="text-decoration:none;color:inherit;">
+            <div class="card">
+                <h3 style="color:#ffd700">🥇 FinceptTerminal</h3>
+                <div class="stars">9,542</div>
+                <div class="stars-gained">📈 今日 Trending 第1名</div>
+                <p class="desc">AI 驱动的金融分析平台，提供 CFA 级别的市场分析、投资研究和经济数据工具。</p>
+                <span class="lang">Python / C++ / Qt6</span>
+                <div class="github-link">→ 访问 GitHub →</div>
+            </div>
+            </a>
+            <a href="https://github.com/ruvnet/RuView" target="_blank" style="text-decoration:none;color:inherit;">
+            <div class="card">
+                <h3 style="color:#00d4ff">🥈 RuView</h3>
+                <div class="stars">48,201</div>
+                <div class="stars-gained">📈 总 Stars 最高</div>
+                <p class="desc">WiFi 人体姿态估计技术，通过 WiFi 信号感知人体存在、呼吸、心跳和活动。</p>
+                <span class="lang" style="background:#ce422b;">Rust</span>
+                <div class="github-link">→ 访问 GitHub →</div>
+            </div>
+            </a>
+            <a href="https://github.com/thunderbird/thunderbolt" target="_blank" style="text-decoration:none;color:inherit;">
+            <div class="card">
+                <h3 style="color:#a855f7">🥉 Thunderbolt</h3>
+                <div class="stars">2,821</div>
+                <div class="stars-gained">📈 新兴 AI 客户端</div>
+                <p class="desc">开源跨平台 AI 客户端，支持本地部署，选择模型、拥有数据、打破供应商锁定。</p>
+                <span class="lang" style="background:#3178c6;">TypeScript</span>
+                <div class="github-link">→ 访问 GitHub →</div>
+            </div>
+            </a>
+        </div>
+
+        <!-- 图表区域 -->
+        <div class="charts-grid">
+            <div class="chart-section">
+                <h2>📊 Stars 数量对比</h2>
+                <div class="chart-container" id="bar-chart"></div>
+            </div>
+            <div class="chart-section">
+                <h2>🎯 技术能力雷达图</h2>
+                <div class="chart-container" id="radar-chart"></div>
+            </div>
+        </div>
+
+        <div class="charts-grid">
+            <div class="chart-section">
+                <h2>📈 功能特性对比</h2>
+                <div class="chart-container" id="grouped-bar-chart"></div>
+            </div>
+            <div class="chart-section">
+                <h2>🔄 项目类型分布</h2>
+                <div class="chart-container" id="pie-chart"></div>
+            </div>
+        </div>
+
+        <!-- 技术对比表 -->
+        <div class="tech-table">
+            <h2>🔍 核心技术对比</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>维度</th>
+                        <th>FinceptTerminal</th>
+                        <th>RuView</th>
+                        <th>Thunderbolt</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>定位</strong></td>
+                        <td>金融终端 / 分析平台</td>
+                        <td>WiFi 感知 / 物联网</td>
+                        <td>AI 客户端 / 框架</td>
+                    </tr>
+                    <tr>
+                        <td><strong>核心语言</strong></td>
+                        <td>C++20 + Qt6 + Python</td>
+                        <td>Rust</td>
+                        <td>TypeScript</td>
+                    </tr>
+                    <tr>
+                        <td><strong>AI 能力</strong></td>
+                        <td>37 个金融 AI Agent</td>
+                        <td>姿态估计、呼吸心跳检测</td>
+                        <td>多模型支持、本地部署</td>
+                    </tr>
+                    <tr>
+                        <td><strong>数据源</strong></td>
+                        <td>100+ 金融数据连接器</td>
+                        <td>WiFi CSI 信号</td>
+                        <td>支持 Ollama、llama.cpp</td>
+                    </tr>
+                    <tr>
+                        <td><strong>部署方式</strong></td>
+                        <td>原生安装 / Docker</td>
+                        <td>ESP32 传感器</td>
+                        <td>跨平台 / Docker</td>
+                    </tr>
+                    <tr>
+                        <td><strong>独特技术</strong></td>
+                        <td>
+                            <span class="tech-tag">QuantLib</span>
+                            <span class="tech-tag">CFA分析</span>
+                        </td>
+                        <td>
+                            <span class="tech-tag">WiFi CSI</span>
+                            <span class="tech-tag">无摄像头</span>
+                        </td>
+                        <td>
+                            <span class="tech-tag">本地运行</span>
+                            <span class="tech-tag">隐私优先</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // 数据
+        const projects = [
+            { name: 'FinceptTerminal', stars: 9542, color: '#ffd700', lang: 'Python/C++' },
+            { name: 'RuView', stars: 48201, color: '#00d4ff', lang: 'Rust' },
+            { name: 'Thunderbolt', stars: 2821, color: '#a855f7', lang: 'TypeScript' }
+        ];
+
+        const features = [
+            { feature: 'AI能力', FinceptTerminal: 95, RuView: 80, Thunderbolt: 85 },
+            { feature: '易用性', FinceptTerminal: 70, RuView: 65, Thunderbolt: 90 },
+            { feature: '文档完善', FinceptTerminal: 75, RuView: 70, Thunderbolt: 80 },
+            { feature: '社区活跃', FinceptTerminal: 60, RuView: 75, Thunderbolt: 70 },
+            { feature: '创新性', FinceptTerminal: 75, RuView: 95, Thunderbolt: 85 },
+            { feature: '商业价值', FinceptTerminal: 90, RuView: 80, Thunderbolt: 75 }
+        ];
+
+        const radarData = [
+            { axis: 'AI能力', FinceptTerminal: 95, RuView: 80, Thunderbolt: 85 },
+            { axis: '性能', FinceptTerminal: 90, RuView: 95, Thunderbolt: 75 },
+            { axis: '安全性', FinceptTerminal: 85, RuView: 90, Thunderbolt: 95 },
+            { axis: '易集成', FinceptTerminal: 70, RuView: 65, Thunderbolt: 90 },
+            { axis: '文档', FinceptTerminal: 75, RuView: 70, Thunderbolt: 80 }
+        ];
+
+        // Tooltip
+        const tooltip = d3.select('#tooltip');
+
+        // Bar Chart - Stars
+        function drawBarChart() {
+            const container = document.getElementById('bar-chart');
+            const width = container.clientWidth || 500;
+            const height = 350;
+            const margin = { top: 30, right: 30, bottom: 60, left: 80 };
+
+            d3.select('#bar-chart').selectAll('*').remove();
+
+            const svg = d3.select('#bar-chart')
+                .append('svg')
+                .attr('width', width)
+                .attr('height', height);
+
+            const innerWidth = width - margin.left - margin.right;
+            const innerHeight = height - margin.top - margin.bottom;
+
+            const g = svg.append('g')
+                .attr('transform', `translate(${margin.left},${margin.top})`);
+
+            const x = d3.scaleBand()
+                .domain(projects.map(d => d.name))
+                .range([0, innerWidth])
+                .padding(0.4);
+
+            const y = d3.scaleLinear()
+                .domain([0, d3.max(projects, d => d.stars) * 1.2])
+                .range([innerHeight, 0]);
+
+            // 网格线
+            g.append('g')
+                .attr('class', 'grid')
+                .call(d3.axisLeft(y).tickSize(-innerWidth).tickFormat(''))
+                .selectAll('line')
+                .style('stroke', 'rgba(255,255,255,0.1)');
+
+            g.selectAll('.grid').select('.domain').remove();
+
+            // 柱状图
+            g.selectAll('rect')
+                .data(projects)
+                .join('rect')
+                .attr('x', d => x(d.name))
+                .attr('y', innerHeight)
+                .attr('width', x.bandwidth())
+                .attr('height', 0)
+                .attr('fill', d => d.color)
+                .attr('rx', 8)
+                .style('cursor', 'pointer')
+                .on('mouseover', function(event, d) {
+                    d3.select(this).attr('opacity', 0.8);
+                    tooltip.html(`<strong>${d.name}</strong><br/>Stars: ${d.stars.toLocaleString()}<br/>语言: ${d.lang}`)
+                        .style('visibility', 'visible')
+                        .style('left', (event.pageX + 15) + 'px')
+                        .style('top', (event.pageY - 10) + 'px')
+                        .classed('visible', true);
+                })
+                .on('mousemove', function(event) {
+                    tooltip.style('left', (event.pageX + 15) + 'px')
+                        .style('top', (event.pageY - 10) + 'px');
+                })
+                .on('mouseout', function() {
+                    d3.select(this).attr('opacity', 1);
+                    tooltip.classed('visible', false).style('visibility', 'hidden');
+                })
+                .transition()
+                .duration(1000)
+                .delay((d, i) => i * 200)
+                .attr('y', d => y(d.stars))
+                .attr('height', d => innerHeight - y(d.stars));
+
+            // X 轴
+            g.append('g')
+                .attr('transform', `translate(0,${innerHeight})`)
+                .call(d3.axisBottom(x))
+                .selectAll('text')
+                .style('fill', '#fff')
+                .style('font-size', '12px')
+                .style('font-weight', '600');
+
+            g.selectAll('.domain').style('stroke', 'rgba(255,255,255,0.3)');
+            g.selectAll('.tick line').style('stroke', 'rgba(255,255,255,0.3)');
+
+            // Y 轴
+            g.append('g')
+                .call(d3.axisLeft(y).ticks(5).tickFormat(d => d >= 1000 ? d/1000 + 'k' : d))
+                .selectAll('text')
+                .style('fill', '#fff');
+
+            // 数值标签
+            g.selectAll('.label')
+                .data(projects)
+                .join('text')
+                .attr('class', 'label')
+                .attr('x', d => x(d.name) + x.bandwidth() / 2)
+                .attr('y', d => y(d.stars) - 10)
+                .attr('text-anchor', 'middle')
+                .style('fill', '#fff')
+                .style('font-size', '14px')
+                .style('font-weight', 'bold')
+                .style('opacity', 0)
+                .text(d => d.stars.toLocaleString())
+                .transition()
+                .duration(1000)
+                .delay((d, i) => i * 200 + 500)
+                .style('opacity', 1);
+        }
+
+        // Grouped Bar Chart - Features
+        function drawGroupedBarChart() {
+            const container = document.getElementById('grouped-bar-chart');
+            const width = container.clientWidth || 500;
+            const height = 350;
+            const margin = { top: 30, right: 30, bottom: 80, left: 50 };
+
+            d3.select('#grouped-bar-chart').selectAll('*').remove();
+
+            const svg = d3.select('#grouped-bar-chart')
+                .append('svg')
+                .attr('width', width)
+                .attr('height', height);
+
+            const innerWidth = width - margin.left - margin.right;
+            const innerHeight = height - margin.top - margin.bottom;
+
+            const g = svg.append('g')
+                .attr('transform', `translate(${margin.left},${margin.top})`);
+
+            const subgroups = ['FinceptTerminal', 'RuView', 'Thunderbolt'];
+            const groups = features.map(d => d.feature);
+
+            const x0 = d3.scaleBand()
+                .domain(groups)
+                .range([0, innerWidth])
+                .padding(0.2);
+
+            const x1 = d3.scaleBand()
+                .domain(subgroups)
+                .range([0, x0.bandwidth()])
+                .padding(0.05);
+
+            const y = d3.scaleLinear()
+                .domain([0, 100])
+                .range([innerHeight, 0]);
+
+            const color = d3.scaleOrdinal()
+                .domain(subgroups)
+                .range(['#ffd700', '#00d4ff', '#a855f7']);
+
+            // 网格线
+            g.append('g')
+                .call(d3.axisLeft(y).tickSize(-innerWidth).tickFormat(''))
+                .selectAll('line')
+                .style('stroke', 'rgba(255,255,255,0.1)');
+
+            g.selectAll('.domain').remove();
+
+            // 柱状图
+            const barGroups = g.selectAll('.bar-group')
+                .data(features)
+                .join('g')
+                .attr('class', 'bar-group')
+                .attr('transform', d => `translate(${x0(d.feature)},0)`);
+
+            barGroups.selectAll('rect')
+                .data(d => subgroups.map(key => ({ key, value: d[key], feature: d.feature })))
+                .join('rect')
+                .attr('x', d => x1(d.key))
+                .attr('y', innerHeight)
+                .attr('width', x1.bandwidth())
+                .attr('height', 0)
+                .attr('fill', d => color(d.key))
+                .attr('rx', 4)
+                .style('cursor', 'pointer')
+                .on('mouseover', function(event, d) {
+                    d3.select(this).attr('opacity', 0.8);
+                    tooltip.html(`<strong>${d.feature}</strong><br/>${d.key}: ${d.value}`)
+                        .style('visibility', 'visible')
+                        .style('left', (event.pageX + 15) + 'px')
+                        .style('top', (event.pageY - 10) + 'px')
+                        .classed('visible', true);
+                })
+                .on('mousemove', function(event) {
+                    tooltip.style('left', (event.pageX + 15) + 'px')
+                        .style('top', (event.pageY - 10) + 'px');
+                })
+                .on('mouseout', function() {
+                    d3.select(this).attr('opacity', 1);
+                    tooltip.classed('visible', false).style('visibility', 'hidden');
+                })
+                .transition()
+                .duration(800)
+                .delay((d, i) => i * 100)
+                .attr('y', d => y(d.value))
+                .attr('height', d => innerHeight - y(d.value));
+
+            // X 轴
+            g.append('g')
+                .attr('transform', `translate(0,${innerHeight})`)
+                .call(d3.axisBottom(x0))
+                .selectAll('text')
+                .style('fill', '#fff')
+                .style('font-size', '11px');
+
+            g.selectAll('.domain').style('stroke', 'rgba(255,255,255,0.3)');
+            g.selectAll('.tick line').style('stroke', 'rgba(255,255,255,0.3)');
+
+            // Y 轴
+            g.append('g')
+                .call(d3.axisLeft(y).ticks(5))
+                .selectAll('text')
+                .style('fill', '#fff');
+
+            // 图例
+            const legend = svg.append('g')
+                .attr('transform', `translate(${margin.left}, ${height - 20})`);
+
+            subgroups.forEach((d, i) => {
+                const lg = legend.append('g')
+                    .attr('transform', `translate(${i * 150}, 0)`);
+
+                lg.append('rect')
+                    .attr('width', 12)
+                    .attr('height', 12)
+                    .attr('fill', color(d))
+                    .attr('rx', 3);
+
+                lg.append('text')
+                    .attr('x', 18)
+                    .attr('y', 10)
+                    .style('fill', '#fff')
+                    .style('font-size', '12px')
+                    .text(d);
+            });
+        }
+
+        // Pie Chart
+        function drawPieChart() {
+            const container = document.getElementById('pie-chart');
+            const width = container.clientWidth || 500;
+            const height = 350;
+            const radius = Math.min(width, height) / 2 - 40;
+
+            d3.select('#pie-chart').selectAll('*').remove();
+
+            const svg = d3.select('#pie-chart')
+                .append('svg')
+                .attr('width', width)
+                .attr('height', height);
+
+            const g = svg.append('g')
+                .attr('transform', `translate(${width / 2},${height / 2})`);
+
+            const color = d3.scaleOrdinal()
+                .domain(projects.map(d => d.name))
+                .range(['#ffd700', '#00d4ff', '#a855f7']);
+
+            const pie = d3.pie().value(d => d.stars).sort(null);
+
+            const arc = d3.arc()
+                .innerRadius(radius * 0.5)
+                .outerRadius(radius);
+
+            const arcHover = d3.arc()
+                .innerRadius(radius * 0.5)
+                .outerRadius(radius + 10);
+
+            const arcs = g.selectAll('path')
+                .data(pie(projects))
+                .join('path')
+                .attr('fill', d => color(d.data.name))
+                .attr('stroke', 'rgba(255,255,255,0.2)')
+                .attr('stroke-width', 2)
+                .style('cursor', 'pointer')
+                .on('mouseover', function(event, d) {
+                    d3.select(this)
+                        .transition().duration(200)
+                        .attr('d', arcHover);
+                    tooltip.html(`<strong>${d.data.name}</strong><br/>Stars: ${d.data.stars.toLocaleString()}<br/>占比: ${(d.data.stars / d3.sum(projects, p => p.stars) * 100).toFixed(1)}%`)
+                        .style('visibility', 'visible')
+                        .style('left', (event.pageX + 15) + 'px')
+                        .style('top', (event.pageY - 10) + 'px')
+                        .classed('visible', true);
+                })
+                .on('mousemove', function(event) {
+                    tooltip.style('left', (event.pageX + 15) + 'px')
+                        .style('top', (event.pageY - 10) + 'px');
+                })
+                .on('mouseout', function() {
+                    d3.select(this)
+                        .transition().duration(200)
+                        .attr('d', arc);
+                    tooltip.classed('visible', false).style('visibility', 'hidden');
+                })
+                .transition()
+                .duration(1000)
+                .attrTween('d', function(d) {
+                    const interpolate = d3.interpolate({ startAngle: 0, endAngle: 0 }, d);
+                    return t => arc(interpolate(t));
+                });
+
+            // 中心文字
+            g.append('text')
+                .attr('text-anchor', 'middle')
+                .attr('dy', '-0.5em')
+                .style('fill', '#fff')
+                .style('font-size', '14px')
+                .text('总 Stars');
+
+            g.append('text')
+                .attr('text-anchor', 'middle')
+                .attr('dy', '1em')
+                .style('fill', '#fff')
+                .style('font-size', '20px')
+                .style('font-weight', 'bold')
+                .text(d3.sum(projects, p => p.stars).toLocaleString());
+        }
+
+        // Radar Chart
+        function drawRadarChart() {
+            const container = document.getElementById('radar-chart');
+            const width = container.clientWidth || 500;
+            const height = 350;
+            const radius = Math.min(width, height) / 2 - 60;
+            const levels = 5;
+            const maxValue = 100;
+
+            d3.select('#radar-chart').selectAll('*').remove();
+
+            const svg = d3.select('#radar-chart')
+                .append('svg')
+                .attr('width', width)
+                .attr('height', height);
+
+            const g = svg.append('g')
+                .attr('transform', `translate(${width / 2},${height / 2})`);
+
+            const angleSlice = (Math.PI * 2) / radarData.length;
+            const rScale = d3.scaleLinear().domain([0, maxValue]).range([0, radius]);
+
+            const color = d3.scaleOrdinal()
+                .domain(['FinceptTerminal', 'RuView', 'Thunderbolt'])
+                .range(['#ffd700', '#00d4ff', '#a855f7']);
+
+            // 网格圈
+            for (let level = 1; level <= levels; level++) {
+                const r = (radius / levels) * level;
+                g.append('circle')
+                    .attr('r', r)
+                    .attr('fill', 'none')
+                    .attr('stroke', 'rgba(255,255,255,0.15)')
+                    .attr('stroke-dasharray', '3,3');
+
+                g.append('text')
+                    .attr('r', r)
+                    .attr('fill', 'rgba(255,255,255,0.5)')
+                    .attr('text-anchor', 'middle')
+                    .attr('dy', '0.3em')
+                    .style('font-size', '10px')
+                    .text((maxValue / levels * level));
+            }
+
+            // 轴线
+            radarData.forEach((d, i) => {
+                const angle = angleSlice * i - Math.PI / 2;
+                const x = Math.cos(angle) * radius;
+                const y = Math.sin(angle) * radius;
+
+                g.append('line')
+                    .attr('x1', 0).attr('y1', 0)
+                    .attr('x2', x).attr('y2', y)
+                    .attr('stroke', 'rgba(255,255,255,0.2)');
+
+                g.append('text')
+                    .attr('x', Math.cos(angle) * (radius + 20))
+                    .attr('y', Math.sin(angle) * (radius + 20))
+                    .attr('text-anchor', 'middle')
+                    .attr('dominant-baseline', 'middle')
+                    .style('fill', '#fff')
+                    .style('font-size', '12px')
+                    .text(d.axis);
+            });
+
+            // 数据区域
+            const datasets = ['FinceptTerminal', 'RuView', 'Thunderbolt'];
+            datasets.forEach((dataset, datasetIndex) => {
+                const values = radarData.map(d => d[dataset]);
+
+                const lineGenerator = d3.lineRadial()
+                    .radius(d => rScale(d))
+                    .angle((d, i) => angleSlice * i)
+                    .curve(d3.curveLinearClosed);
+
+                // 填充区域
+                g.append('path')
+                    .datum(values)
+                    .attr('d', lineGenerator)
+                    .attr('fill', color(dataset))
+                    .attr('fill-opacity', 0.15)
+                    .attr('stroke', color(dataset))
+                    .attr('stroke-width', 2)
+                    .style('cursor', 'pointer')
+                    .on('mouseover', function(event) {
+                        d3.select(this).attr('fill-opacity', 0.3);
+                        const idx = datasets.indexOf(dataset);
+                        tooltip.html(`<strong>${dataset}</strong>`)
+                            .style('visibility', 'visible')
+                            .style('left', (event.pageX + 15) + 'px')
+                            .style('top', (event.pageY - 10) + 'px')
+                            .classed('visible', true);
+                    })
+                    .on('mousemove', function(event) {
+                        tooltip.style('left', (event.pageX + 15) + 'px')
+                            .style('top', (event.pageY - 10) + 'px');
+                    })
+                    .on('mouseout', function() {
+                        d3.select(this).attr('fill-opacity', 0.15);
+                        tooltip.classed('visible', false).style('visibility', 'hidden');
+                    });
+
+                // 数据点
+                values.forEach((v, i) => {
+                    const angle = angleSlice * i - Math.PI / 2;
+                    const x = Math.cos(angle) * rScale(v);
+                    const y = Math.sin(angle) * rScale(v);
+
+                    g.append('circle')
+                        .attr('cx', x).attr('cy', y)
+                        .attr('r', 5)
+                        .attr('fill', color(dataset))
+                        .attr('stroke', '#fff')
+                        .attr('stroke-width', 1);
+                });
+            });
+
+            // 图例
+            const legend = svg.append('g')
+                .attr('transform', `translate(${width - 120}, 20)`);
+
+            datasets.forEach((d, i) => {
+                const lg = legend.append('g')
+                    .attr('transform', `translate(0, ${i * 22})`);
+
+                lg.append('rect')
+                    .attr('width', 14)
+                    .attr('height', 14)
+                    .attr('fill', color(d))
+                    .attr('rx', 3);
+
+                lg.append('text')
+                    .attr('x', 20)
+                    .attr('y', 11)
+                    .style('fill', '#fff')
+                    .style('font-size', '11px')
+                    .text(d);
+            });
+        }
+
+        // 初始化
+        window.addEventListener('load', () => {
+            drawBarChart();
+            drawGroupedBarChart();
+            drawPieChart();
+            drawRadarChart();
+        });
+
+        // 响应式
+        let resizeTimer;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                drawBarChart();
+                drawGroupedBarChart();
+                drawPieChart();
+                drawRadarChart();
+            }, 250);
+        });
+    </script>
+</body>
+</html>
